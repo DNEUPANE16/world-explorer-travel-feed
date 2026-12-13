@@ -1,0 +1,41 @@
+name: WORLD EXPLORER Hourly Refresh
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world-explorer-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate travel photos
+        env:
+          WORLD_EXPLORER_REPO: ${{ github.repository }}
+        run: python3 generate_feed.py
+
+      - name: Publish hourly collection
+        run: |
+          git config user.name "World Explorer Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add travel.csv attribution.json history.json status.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh hourly travel photography"
+            git push
+          fi
